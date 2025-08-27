@@ -3,18 +3,43 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Compass, MapPin, Navigation, Target } from 'lucide-react';
+import { Compass, MapPin, Navigation, Target, RefreshCw } from 'lucide-react';
 import { mockQiblaDirection } from '../mock/data';
+import axios from 'axios';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
 
 const QiblaFinder = () => {
   const [location, setLocation] = useState('New York');
-  const [qiblaData, setQiblaData] = useState(mockQiblaDirection['New York']);
+  const [qiblaData, setQiblaData] = useState(null);
   const [compass, setCompass] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const fetchQiblaDirection = async (city) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await axios.get(`${API}/qibla/${encodeURIComponent(city)}`);
+      setQiblaData(response.data);
+    } catch (error) {
+      console.warn('API failed, using mock data:', error);
+      setError('Using offline data');
+      // Fallback to mock data
+      const mockData = mockQiblaDirection[city] || { 
+        direction: Math.floor(Math.random() * 360), 
+        distance: `${Math.floor(Math.random() * 15000)} km`,
+        city: city
+      };
+      setQiblaData(mockData);
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
-    const data = mockQiblaDirection[location] || mockQiblaDirection['New York'];
-    setQiblaData(data);
-  }, [location]);
+    fetchQiblaDirection(location);
+  }, []);
 
   useEffect(() => {
     // Simulate compass animation
@@ -25,11 +50,7 @@ const QiblaFinder = () => {
   }, []);
 
   const handleLocationSubmit = () => {
-    const data = mockQiblaDirection[location] || { 
-      direction: Math.floor(Math.random() * 360), 
-      distance: `${Math.floor(Math.random() * 15000)} km` 
-    };
-    setQiblaData(data);
+    fetchQiblaDirection(location);
   };
 
   return (
@@ -63,12 +84,22 @@ const QiblaFinder = () => {
                 />
                 <Button 
                   onClick={handleLocationSubmit}
+                  disabled={loading}
                   className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
                 >
-                  <Navigation className="w-4 h-4 mr-2" />
+                  {loading ? (
+                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <Navigation className="w-4 h-4 mr-2" />
+                  )}
                   Find Qibla
                 </Button>
               </div>
+              {error && (
+                <Badge className="bg-orange-100 text-orange-700 border-orange-300 mt-2">
+                  {error}
+                </Badge>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -127,32 +158,41 @@ const QiblaFinder = () => {
           </Card>
 
           {/* Qibla Information */}
-          <Card className="bg-gradient-to-br from-orange-500 to-amber-500 text-white">
-            <CardHeader className="text-center">
-              <CardTitle className="flex items-center justify-center space-x-2">
-                <Target className="w-6 h-6" />
-                <span>Qibla Direction</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-center">
-              <div className="mb-6">
-                <div className="text-5xl font-bold mb-2">{qiblaData.direction}°</div>
-                <p className="text-orange-100 text-lg">Direction to Mecca</p>
-              </div>
-              
-              <div className="space-y-4">
-                <div className="bg-white/20 rounded-lg p-4">
-                  <div className="text-2xl font-semibold">{qiblaData.distance}</div>
-                  <p className="text-orange-100">Distance to Kaaba</p>
+          {qiblaData ? (
+            <Card className="bg-gradient-to-br from-orange-500 to-amber-500 text-white">
+              <CardHeader className="text-center">
+                <CardTitle className="flex items-center justify-center space-x-2">
+                  <Target className="w-6 h-6" />
+                  <span>Qibla Direction</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-center">
+                <div className="mb-6">
+                  <div className="text-5xl font-bold mb-2">{qiblaData.direction}°</div>
+                  <p className="text-orange-100 text-lg">Direction to Mecca</p>
                 </div>
                 
-                <div className="bg-white/20 rounded-lg p-4">
-                  <div className="text-xl font-semibold">{location}</div>
-                  <p className="text-orange-100">Your Location</p>
+                <div className="space-y-4">
+                  <div className="bg-white/20 rounded-lg p-4">
+                    <div className="text-2xl font-semibold">{qiblaData.distance}</div>
+                    <p className="text-orange-100">Distance to Kaaba</p>
+                  </div>
+                  
+                  <div className="bg-white/20 rounded-lg p-4">
+                    <div className="text-xl font-semibold">{qiblaData.city || location}</div>
+                    <p className="text-orange-100">Your Location</p>
+                  </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          ) : loading ? (
+            <Card className="bg-white/70 backdrop-blur-sm border-orange-200">
+              <CardContent className="p-12 text-center">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mx-auto mb-4"></div>
+                <p className="text-orange-600">Calculating Qibla direction...</p>
+              </CardContent>
+            </Card>
+          ) : null}
         </div>
 
         {/* Instructions */}
