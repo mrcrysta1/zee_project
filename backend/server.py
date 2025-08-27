@@ -276,14 +276,18 @@ async def get_qibla_direction(city: str):
         city=city
     )
 
+class CoordinatesInput(BaseModel):
+    lat: float
+    lng: float
+
 @api_router.post("/qibla/coordinates")
-async def get_qibla_by_coordinates(lat: float, lng: float):
+async def get_qibla_by_coordinates(coordinates: CoordinatesInput):
     """Get Qibla direction by coordinates"""
-    qibla_data = calculate_qibla_direction(lat, lng)
+    qibla_data = calculate_qibla_direction(coordinates.lat, coordinates.lng)
     return {
         "direction": qibla_data["direction"],
         "distance": qibla_data["distance"],
-        "coordinates": {"lat": lat, "lng": lng}
+        "coordinates": {"lat": coordinates.lat, "lng": coordinates.lng}
     }
 
 # Zakat Calculator API
